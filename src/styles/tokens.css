@@ -1,0 +1,37 @@
+/* Provisional foundation. Replace values only after reference approval. */
+:root {
+  --ds-canvas: #ffffff;
+  --ds-text: #171717;
+  --ds-primary: #000000;
+  --ds-on-primary: #ffffff;
+  --ds-border: #d4d4d4;
+  --ds-muted: #525252;
+  --ds-radius-sm: 8px;
+  --ds-radius-md: 16px;
+  --ds-radius-lg: 24px;
+  --ds-space-1: 4px;
+  --ds-space-2: 8px;
+  --ds-space-3: 12px;
+  --ds-space-4: 16px;
+  --ds-space-6: 24px;
+  --ds-space-8: 32px;
+  --ds-motion-fast: 150ms;
+  --ds-motion-normal: 240ms;
+  --ds-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ds-canvas: #0a0a0a;
+    --ds-text: #ededed;
+    --ds-primary: #ffffff;
+    --ds-on-primary: #000000;
+    --ds-border: #525252;
+    --ds-muted: #a3a3a3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ds-motion-fast: 0ms;
+    --ds-motion-normal: 0ms;
+  }
+}
