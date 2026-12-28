@@ -26,8 +26,10 @@ test("theme tokens respond to system color and motion preferences", async ({ pag
   });
   const motionMs = () => page.evaluate(() => {
     const value = getComputedStyle(document.documentElement).getPropertyValue("--ds-motion-fast").trim();
-    if (/^-?\\d*\\.?\\d+ms$/.test(value)) return parseFloat(value);
-    if (/^-?\\d*\\.?\\d+s$/.test(value)) return parseFloat(value) * 1000;
+    const number = Number.parseFloat(value);
+    if (!Number.isFinite(number)) return null;
+    if (value.endsWith("ms")) return number;
+    if (value.endsWith("s")) return number * 1000;
     return null;
   });
   await expect.poll(color).toBe("rgb(255, 255, 255)");
