@@ -1,0 +1,102 @@
+name: Setup frontend foundation
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/setup-frontend.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: frontend-foundation
+  cancel-in-progress: false
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install motion and browser tooling
+        run: |
+          npm ci
+          npm install --save-exact motion gsap lenis lucide-react clsx tailwind-merge
+          npm install --save-dev --save-exact @playwright/test
+          npm pkg set 'scripts.typecheck=tsc --noEmit' 'scripts.test:e2e=playwright test'
+      - name: Add reusable smoke tests
+        run: |
+          mkdir -p tests
+          if [ ! -f playwright.config.ts ]; then
+            cat > playwright.config.ts <<'EOF'
+          import { defineConfig, devices } from "@playwright/test";
+
+          export default defineConfig({
+            testDir: "./tests",
+            forbidOnly: !!process.env.CI,
+            retries: process.env.CI ? 1 : 0,
+            reporter: [["list"], ["html", { open: "never" }]],
+            use: { baseURL: "http://127.0.0.1:3000", trace: "retain-on-failure" },
+            projects: [
+              { name: "desktop-chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
+              { name: "mobile-chromium", use: { ...devices["Pixel 7"] } },
+            ],
+            webServer: {
+              command: "npm run start -- --hostname 127.0.0.1 --port 3000",
+              url: "http://127.0.0.1:3000",
+              reuseExistingServer: !process.env.CI,
+              timeout: 60000,
+            },
+          });
+          EOF
+          fi
+          if [ ! -f tests/home.spec.ts ]; then
+            cat > tests/home.spec.ts <<'EOF'
+          import { expect, test } from "@playwright/test";
+
+          test("home loads without runtime errors or horizontal overflow", async ({ page }, testInfo) => {
+            const errors: string[] = [];
+            page.on("pageerror", (error) => errors.push(error.message));
+            const response = await page.goto("/");
+            expect(response?.ok()).toBeTruthy();
+            await expect(page.locator("body")).toBeVisible();
+            await expect(page).toHaveTitle(/\S/);
+            await page.evaluate(() => document.fonts.ready);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBeTruthy();
+            expect(errors).toEqual([]);
+            await page.screenshot({ path: testInfo.outputPath("home.png"), fullPage: true, animations: "disabled" });
+          });
+          EOF
+          fi
+          for entry in /playwright-report/ /test-results/; do
+            grep -Fxq "$entry" .gitignore || printf '\n%s\n' "$entry" >> .gitignore
+          done
+      - name: Lint and production build
+        run: |
+          npm run lint
+          npm run build
+          npm run typecheck
+      - name: Run desktop and mobile Chromium
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-browser-results
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+      - name: Commit verified foundation
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add package.json package-lock.json playwright.config.ts tests/home.spec.ts .gitignore
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "feat: add motion stack and responsive browser tests"
+          git push origin HEAD:main
