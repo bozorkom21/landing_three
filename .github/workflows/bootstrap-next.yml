@@ -1,0 +1,50 @@
+name: Bootstrap Next.js
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/bootstrap-next.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: bootstrap-next
+  cancel-in-progress: false
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Generate official starter
+        env:
+          CI: 'true'
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          set -euo pipefail
+          if [ -e package.json ]; then
+            echo "Project already initialized"
+            exit 0
+          fi
+          tmp="$(mktemp -d)"
+          npx --yes create-next-app@latest "$tmp/landing-three" --typescript --tailwind --eslint --app --src-dir --import-alias "@/*" --use-npm --disable-git --no-agent-feedback --yes
+          cd "$tmp/landing-three"
+          npm ls next react react-dom tailwindcss
+          npx eslint .
+          npm run build
+          npx tsc --noEmit
+          rsync -a --exclude=node_modules --exclude=.next --exclude=.git --exclude='*.tsbuildinfo' ./ "$GITHUB_WORKSPACE/"
+      - name: Commit verified starter
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "feat: initialize official Next.js starter"
+          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin HEAD:main
