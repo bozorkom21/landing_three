@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       NEXT_TELEMETRY_DISABLED: '1'
@@ -29,21 +29,7 @@ jobs:
       - name: Production build
         run: npm run build
       - name: Type check
-        run: npx tsc --noEmit
-      - name: Production HTTP smoke test
-        run: |
-          set -euo pipefail
-          npm run start -- --hostname 127.0.0.1 --port 3000 > /tmp/next-server.log 2>&1 &
-          server=$!
-          trap 'kill "$server" 2>/dev/null || true; cat /tmp/next-server.log' EXIT
-          for i in $(seq 1 30); do
-            if curl --fail --silent --show-error http://127.0.0.1:3000/ -o /tmp/next-home.html; then
-              test -s /tmp/next-home.html
-              exit 0
-            fi
-            sleep 1
-          done
-          exit 1
+        run: npm run typecheck
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Browser tests
