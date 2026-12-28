@@ -16,12 +16,25 @@ test("starter is responsive across representative widths", async ({ page }, test
 test("theme tokens respond to system color and motion preferences", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.goto("/");
-  const token = (name: string) => page.evaluate((key) => getComputedStyle(document.documentElement).getPropertyValue(key).trim(), name);
-  expect(await token("--ds-canvas")).toBe("#ffffff");
-  expect(await token("--ds-motion-fast")).toBe("0ms");
+  const color = () => page.evaluate(() => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--ds-canvas)";
+    document.body.append(probe);
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  });
+  const motionMs = () => page.evaluate(() => {
+    const value = getComputedStyle(document.documentElement).getPropertyValue("--ds-motion-fast").trim();
+    if (/^-?\\d*\\.?\\d+ms$/.test(value)) return parseFloat(value);
+    if (/^-?\\d*\\.?\\d+s$/.test(value)) return parseFloat(value) * 1000;
+    return null;
+  });
+  await expect.poll(color).toBe("rgb(255, 255, 255)");
+  await expect.poll(motionMs).toBe(0);
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "no-preference" });
-  expect(await token("--ds-canvas")).toBe("#0a0a0a");
-  expect(await token("--ds-motion-fast")).toBe("150ms");
+  await expect.poll(color).toBe("rgb(10, 10, 10)");
+  await expect.poll(motionMs).toBe(150);
 });
 
 test("starter has a heading and keyboard-accessible links", async ({ page }) => {

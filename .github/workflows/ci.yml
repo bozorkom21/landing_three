@@ -24,6 +24,15 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
+      - name: Dependency advisory report
+        run: |
+          mkdir -p audit-results
+          status=0
+          npm audit --omit=dev --json > audit-results/npm-audit.json || status=$?
+          printf '%s\n' "$status" > audit-results/npm-audit-exit-code.txt
+          if [ "$status" -ne 0 ]; then
+            echo "::warning::npm audit reported advisories or could not complete; inspect audit-results."
+          fi
       - name: Lint
         run: npm run lint
       - name: Production build
@@ -41,5 +50,6 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            audit-results/
           if-no-files-found: ignore
           retention-days: 14
