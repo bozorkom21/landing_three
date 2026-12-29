@@ -1,0 +1,31 @@
+.lab {
+  --lab-bg: #f5f5f7;
+  --lab-fg: #171719;
+  --lab-muted: #56565d;
+  background: var(--lab-bg);
+  color: var(--lab-fg);
+  font-family: var(--font-geist-sans), Arial, sans-serif;
+  width: 100%;
+}
+.progress { position: fixed; z-index: 20; inset: 0 0 auto; height: 3px; background: #2764df; transform-origin: left center; pointer-events: none; }
+.hero, .section, .pin, .finish { min-height: 100svh; display: grid; align-content: center; justify-items: center; padding: clamp(24px, 7vw, 96px); text-align: center; }
+.hero, .finish { gap: 24px; }
+.eyebrow { font-size: 12px; letter-spacing: .16em; font-weight: 650; color: var(--lab-muted); }
+.lab h1, .lab h2 { font-weight: 650; line-height: 1.06; letter-spacing: -.055em; max-width: 18ch; }
+.lab h1 { font-size: clamp(48px, 9vw, 124px); }
+.lab h2 { font-size: clamp(36px, 6vw, 88px); }
+.lead, .panel p:not(.eyebrow), .finish p:not(.eyebrow) { max-width: 52ch; font-size: clamp(16px, 2vw, 22px); line-height: 1.55; color: var(--lab-muted); }
+.action { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 48px; padding: 12px 24px; border-radius: 999px; background: #171719; color: #fff; font-weight: 550; text-decoration: none; }
+.action:focus-visible, .finish:focus-visible { outline: 3px solid #2764df; outline-offset: 5px; }
+.panel { width: min(100%, 940px); display: grid; justify-items: center; gap: 20px; padding: clamp(28px, 7vw, 80px); border-radius: 32px; background: #fff; }
+.parallaxFrame { position: relative; isolation: isolate; width: min(100%, 1000px); min-height: min(66svh, 620px); overflow: hidden; border-radius: 32px; background: #dce8fa; display: grid; place-items: center; padding: 32px; }
+.orb { position: absolute; z-index: -1; width: clamp(180px, 46vw, 540px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 30% 25%, #fff, #b2c9f8 42%, #7299df 100%); }
+.parallaxCopy { display: grid; justify-items: center; gap: 16px; }
+.pin { background: #e8e8ed; width: 100%; }
+.track { width: min(100%, 400px); height: 6px; background: #dedee4; border-radius: 8px; overflow: hidden; }
+.trackFill { width: 100%; height: 100%; background: #2764df; transform-origin: left center; }
+.finish { background: #fff; }
+@media (prefers-reduced-motion: reduce) {
+  .progress { display: none; }
+  .lab [data-reveal], .lab [data-parallax], .lab [data-pin-track] { transform: none !important; opacity: 1 !important; }
+}
