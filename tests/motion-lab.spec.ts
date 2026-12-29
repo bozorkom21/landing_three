@@ -55,12 +55,18 @@ test("Lenis smooth navigation and frame timing", async ({ page }, testInfo) => {
     };
     requestAnimationFrame(frame);
   });
-  await page.getByTestId("smooth-jump").click();
+  if (testInfo.project.name === "mobile-chromium") {
+    await page.getByTestId("smooth-jump").tap();
+  } else {
+    await page.getByTestId("smooth-jump").click();
+  }
   await expect(page.getByTestId("finish")).toBeFocused({ timeout: 6000 });
   await expect.poll(async () => Math.abs(await page.getByTestId("finish").evaluate(el => el.getBoundingClientRect().top))).toBeLessThan(5);
   const frames = await page.evaluate(() => (window as Window & { __motionFrames?: { t: number; y: number }[] }).__motionFrames ?? []);
-  const moving = frames.filter((f, i) => i > 0 && Math.abs(f.y - frames[i - 1].y) > 0.5);
-  const intervals = moving.map(f => f.t - frames[frames.indexOf(f) - 1].t).filter(v => v > 0);
+  const moving = frames.flatMap((f, i) => i > 0 && Math.abs(f.y - frames[i - 1].y) > 0.5 ? [i] : []);
+  const first = moving[0] ?? 1;
+  const last = moving.at(-1) ?? 0;
+  const intervals = frames.slice(first, last + 1).map((f, i) => f.t - frames[first + i - 1].t).filter(v => v > 0);
   const sorted = [...intervals].sort((a, b) => a - b);
   const mean = intervals.reduce((a, b) => a + b, 0) / intervals.length;
   const metrics = { project: testInfo.project.name, movingFrames: moving.length, meanFrameMs: mean, estimatedFps: 1000 / mean, p95FrameMs: sorted[Math.max(0, Math.ceil(sorted.length * 0.95) - 1)], framesOver33ms: intervals.filter(v => v > 33.4).length };
@@ -87,4 +93,34 @@ test("reduced motion disables pinning and restores static content", async ({ pag
   await expect(page.getByTestId("motion-lab")).toHaveAttribute("data-engine", "reduced");
   await expect(page.locator(".pin-spacer")).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("reduced.png"), fullPage: true });
+});
+
+test("desktop wheel and spring interaction, or native mobile touch scroll", async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/motion-lab");
+  await expect(page.getByTestId("motion-lab")).toHaveAttribute("data-engine", "ready");
+  if (testInfo.project.name === "desktop-chromium") {
+    await page.getByTestId("smooth-jump").hover();
+    await expect.poll(() => scaleX(page, "smooth-jump")).toBeGreaterThan(1.02);
+    await page.mouse.down();
+    await expect.poll(() => scaleX(page, "smooth-jump")).toBeLessThan(0.99);
+    // Release outside the link to avoid starting anchor navigation.
+    await page.mouse.move(12, 12);
+    await page.mouse.up();
+    await page.mouse.wheel(0, 600);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(450);
+  } else {
+    const cdp = await page.context().newCDPSession(page);
+    try {
+      const vh = await page.evaluate(() => innerHeight);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 14, y: Math.round(vh * 0.8) }] });
+      for (let i = 1; i <= 8; i++) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 14, y: Math.round(vh * (0.8 - i * 0.065)) }] });
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+    } finally {
+      await cdp.detach();
+    }
+  }
 });

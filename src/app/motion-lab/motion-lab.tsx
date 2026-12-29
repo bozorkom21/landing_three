@@ -22,6 +22,7 @@ export function MotionLab() {
 
     const setup = () => {
       dispose();
+      dispose = () => {};
       scope.dataset.engine = "initializing";
       if (preference.matches) {
         scope.dataset.engine = "reduced";
@@ -49,12 +50,17 @@ export function MotionLab() {
           scrollTrigger: { trigger: "[data-pin]", start: "top top", end: () => "+=" + Math.round(window.innerHeight * 0.85), pin: true, scrub: true, invalidateOnRefresh: true },
         });
       }, scope);
+      // Pin spacing changes the document's scroll limit.
+      const resize = () => lenis.resize();
+      ScrollTrigger.addEventListener("refresh", resize);
       ScrollTrigger.refresh();
+      lenis.resize();
       scope.dataset.engine = "ready";
 
       dispose = () => {
         gsap.ticker.remove(tick);
         lenis.off("scroll", update);
+        ScrollTrigger.removeEventListener("refresh", resize);
         context.revert();
         lenis.destroy();
         engine.current = null;
@@ -73,6 +79,7 @@ export function MotionLab() {
     const target = root.current?.querySelector<HTMLElement>("#motion-finish");
     if (!target || !engine.current || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
+    engine.current.resize();
     engine.current.scrollTo(target, {
       duration: 1.1,
       onComplete: () => {
